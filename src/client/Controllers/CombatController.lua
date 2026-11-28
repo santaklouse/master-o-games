@@ -73,6 +73,8 @@ local Workspace = game:GetService("Workspace")
 local Knit = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Knit"))
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
 
+local EventBus = require(script.Parent.Parent.UI.EventBus)
+
 local CombatController = Knit.CreateController({
 	Name = "Combat",
 })
@@ -247,6 +249,10 @@ function CombatController:_refreshLoadout()
 	-- with nothing rented the round's free sidearm is what is in hand. Melee is
 	-- not in the chain — a knife has no ranged fire in this design (A3b/A5).
 	self.equipped = loadout.primary or loadout.sidearm
+	-- Forwarded for the HUD (Client/UI/Hud.lua): what is in hand is a fact only
+	-- the server's ledger knows, so the screen reads it from here rather than
+	-- guessing. The HUD never calls a Knit service; this is the seam's whole job.
+	EventBus.Publish("LoadoutChanged", loadout)
 end
 
 -- Buy keys -------------------------------------------------------------------
