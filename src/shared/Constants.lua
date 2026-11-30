@@ -53,6 +53,19 @@ local Constants = {
 	PlantDuration = 4.0, -- hold-to-interact seconds
 	DisableDuration = 7.0, -- hold-to-interact seconds; progress does not save
 
+	-- The two plant sites as DATA, not as a Workspace lookup: the objective logic
+	-- is pure Luau (no Roblox globals), so the pads it may plant on have to be
+	-- readable without finding parts. These are the centres of the map's own
+	-- plant pads — map/meridian_docks.luau Table 1C draws MD_Pad_PortBay at
+	-- x=-42 and MD_Pad_ReactorDeck at x=+42, both z=0, 12 studs across — so a
+	-- site and its pad cannot drift apart.
+	BeaconSites = {
+		{ id = "PortBay", pos = { -42, 0, 0 } },
+		{ id = "ReactorDeck", pos = { 42, 0, 0 } },
+	},
+	-- How close (studs) a player must be to a site centre to interact with it.
+	BeaconInteractRadiusStuds = 6,
+
 	-- §6 Shared damage rules
 	MaxHealth = 100,
 }

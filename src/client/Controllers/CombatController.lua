@@ -125,6 +125,15 @@ local BUY_TAG = "[Buy]"
 -- the lobby forever. R is that way out; nothing else in the Alpha is bound to R.
 local KEY_REMATCH = Enum.KeyCode.R
 local MATCH_TAG = "[Match]"
+--[[
+    The BEACON key (see TryBeaconInteract below). The objective itself is
+    server-side and needs no HUD, but without a key a player has no way to plant
+    or disable at all, so the only two ways a round could end stayed "everyone
+    dies" and "105 seconds pass". E is the interact key the whole genre uses and
+    nothing else in the Alpha binds it.
+]]
+local KEY_BEACON = Enum.KeyCode.E
+local BEACON_TAG = "[Beacon]"
 -- Firing feedback (see "The print contract for firing" below).
 local FIRE_TAG = "[Fire]"
 -- Holding a mouse button or a buy key must not flood the output: one line per
@@ -208,11 +217,13 @@ function CombatController:KnitStart()
 		if input.UserInputType == FIRE_INPUT then
 			self:TryFire()
 		elseif input.UserInputType == BUY_INPUT then
-			-- One handler, three keys: R is the rematch vote, 1 / 2 / B are the buy
-			-- keys (and every other key stays silent, which is why TryBuyKey ignores
-			-- KeyCodes it does not bind).
+			-- One handler, four keys: R is the rematch vote, E is the BEACON
+			-- interact, 1 / 2 / B are the buy keys (and every other key stays
+			-- silent, which is why TryBuyKey ignores KeyCodes it does not bind).
 			if input.KeyCode == KEY_REMATCH then
 				self:TryRematchVote()
+			elseif input.KeyCode == KEY_BEACON then
+				self:TryBeaconInteract()
 			else
 				self:TryBuyKey(input.KeyCode)
 			end
@@ -265,6 +276,12 @@ end
 -- Same print contract as _say, under the match tag.
 function CombatController:_sayMatch(message)
 	print(("%s %s"):format(MATCH_TAG, message))
+end
+
+-- Same print contract again, under the beacon tag: plant/uplink state in one
+-- line, because there is no objective HUD in this slice.
+function CombatController:_sayBeacon(message)
+	print(("%s %s"):format(BEACON_TAG, message))
 end
 
 --[[
@@ -451,6 +468,47 @@ function CombatController:_logFireOutcome(weaponId, result)
 		line ..= " - target eliminated"
 	end
 	self:_logFire(line)
+end
+
+--[[
+    The ONE entry point for "this player wants the BEACON". Returns the server's
+    answer, or nil when nothing was sent (outside ACTION: silence, exactly like
+    TryFire — a key can be held down).
+
+    The client does NOT decide whether it is planting or disabling: it asks for
+    "INTERACT" and the server resolves the action from the caller's SIDE this
+    round (§4 swaps sides, so a Warden plants after a swap). The answer is one
+    printed line — what started, why it was refused, and the uplink state when
+    there is one — which is the whole objective UX until the HUD owns it.
+]]
+function CombatController:TryBeaconInteract()
+	if self.phase ~= Shared.Enums.Phase.Action then
+		return nil
+	end
+	local ok, result = pcall(function()
+		return self._services.Match.RequestBeaconInteract:InvokeAsync("INTERACT")
+	end)
+	if not ok or type(result) ~= "table" then
+		self:_sayBeacon("no answer from the server - nothing sent")
+		return nil
+	end
+	local state = result.beacon
+	if result.ok then
+		self:_sayBeacon(
+			("%s started at %s (%.1f s)"):format(
+				tostring(result.action),
+				tostring(result.site),
+				tonumber(result.duration) or 0
+			)
+		)
+	else
+		local line = "refused: " .. tostring(result.reason)
+		if type(state) == "table" and state.planted then
+			line ..= (" (uplink %.1f s left)"):format(tonumber(state.uplinkRemaining) or 0)
+		end
+		self:_sayBeacon(line)
+	end
+	return result
 end
 
 --[[
