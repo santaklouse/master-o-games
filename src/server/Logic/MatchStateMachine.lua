@@ -489,21 +489,31 @@ function MatchStateMachine:ReportPlayerEliminated(playerId)
 	return false
 end
 
--- §7.2.2 uplink completes (beacon planted + 45 s) -> Raiders win
-function MatchStateMachine:ReportUplinkComplete()
+--[[
+    §7.2.2 uplink completes (beacon planted + 45 s) -> the ATTACKING side wins.
+
+    `winnerTeam` is optional and defaults to the Raiders, which is the shipped
+    baseline's attacking team for rounds 1-7. It exists because those two are
+    NOT the same thing after a side swap (§4: sides swap after round 7, and the
+    Alpha overlay swaps after round 2): awarding the constant instead of the
+    attacker would credit a Warden plant to the Raiders. The BEACON caller
+    passes GetSide(team, round) == Attack's team; every existing caller keeps
+    the old behaviour by passing nothing.
+]]
+function MatchStateMachine:ReportUplinkComplete(winnerTeam)
 	if self.phase ~= self.Enums.Phase.Action then
 		return false
 	end
-	self:_ResolveRound(self.Constants.Teams.Raiders, self.Enums.RoundEndReason.UplinkComplete)
+	self:_ResolveRound(winnerTeam or self.Constants.Teams.Raiders, self.Enums.RoundEndReason.UplinkComplete)
 	return true
 end
 
--- §7.2.3 beacon disabled (7 s) -> Wardens win
-function MatchStateMachine:ReportBeaconDisabled()
+-- §7.2.3 beacon disabled (7 s) -> the DEFENDING side wins (see above).
+function MatchStateMachine:ReportBeaconDisabled(winnerTeam)
 	if self.phase ~= self.Enums.Phase.Action then
 		return false
 	end
-	self:_ResolveRound(self.Constants.Teams.Wardens, self.Enums.RoundEndReason.BeaconDisabled)
+	self:_ResolveRound(winnerTeam or self.Constants.Teams.Wardens, self.Enums.RoundEndReason.BeaconDisabled)
 	return true
 end
 

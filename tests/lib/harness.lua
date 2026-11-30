@@ -274,8 +274,9 @@ EnumStub = {
     RaycastFilterType = { Exclude = "Exclude" },
     UserInputType = { MouseButton1 = "MouseButton1", MouseButton2 = "MouseButton2", Keyboard = "Keyboard" },
     -- Only the key codes the client binds: the A3a buy keys (KeyCode.One /
-    -- KeyCode.Two / KeyCode.B) and the P2B rematch key (KeyCode.R).
-    KeyCode = { One = "One", Two = "Two", B = "B", R = "R" },
+    -- KeyCode.Two / KeyCode.B), the P2B rematch key (KeyCode.R) and the BEACON
+    -- interact key (KeyCode.E).
+    KeyCode = { One = "One", Two = "Two", B = "B", R = "R", E = "E" },
 }
 
 local function loadNode(node)
@@ -734,6 +735,7 @@ local function buildTree()
     for _, name in
         {
             "AvatarLink",
+            "BeaconObjective",
             "DamageModel",
             "EconomyLedger",
             "HitDetectionCore",

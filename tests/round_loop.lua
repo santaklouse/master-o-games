@@ -2282,6 +2282,147 @@ test("the R key casts the rematch vote, so a solo player can start match #2", fu
 end)
 
 -- ==========================================================================
+section("BEACON objective — a round can be won by the objective (§7.2.2-4)")
+-- ==========================================================================
+--[[
+    Before this slice the only way a round could end was "a whole team died" or
+    "105 seconds passed": MatchStateMachine had ReportUplinkComplete /
+    ReportBeaconDisabled and the entire round-end pipeline behind them, and
+    nothing ever called either one. These five cases drive the real remote
+    (Match.Client:RequestBeaconInteract) against the real objective and assert
+    the ROUND END the player sees: roundHistory reason + winner, and the §5.1
+    credits.
+
+    The sites come from Constants.BeaconSites — the same data the server reads.
+    H.workspace holds no MD_Pad_* parts (the map is not in the headless tree),
+    which is exactly why the objective measures reach against that data instead
+    of looking for parts.
+]]
+
+local PORT_BAY = Constants.BeaconSites[1]
+local REACTOR_DECK = Constants.BeaconSites[2]
+
+-- Stand a player on a site's pad and press E through the real remote. `action`
+-- defaults to what the client sends: "INTERACT", i.e. "do whatever my side
+-- does".
+local function beaconInteract(playerId, action)
+    local player = H.players:GetPlayerByUserId(playerId)
+    assert(player ~= nil, ("beaconInteract: no player %d in the game"):format(playerId))
+    return H.service("Match").Client:RequestBeaconInteract(player, action or "INTERACT")
+end
+
+-- Put a character on a site's pad. The objective measures reach horizontally,
+-- so only x/z matter here.
+local function standOn(site, playerId)
+    H.setCharacter(playerId, site.pos[1], 3, site.pos[3])
+end
+
+test("1. plant -> 45 s uplink -> UPLINK_COMPLETE for the attacking side (+500)", function()
+    local ctx = freshAction()
+    local economy = H.service("Economy")
+    standOn(PORT_BAY, 101)
+
+    local started = beaconInteract(101)
+    eq(started.ok, true, "a raider on the pad can start a plant")
+    eq(started.action, "PLANT", "the attacking side plants")
+    eq(started.site, "PortBay", "on the pad he is standing on")
+    eq(started.duration, Constants.PlantDuration, "the GDD's 4 s hold")
+    eq(started.beacon.planted, false, "nothing is planted the instant he presses")
+
+    H.advance(Constants.PlantDuration)
+    local again = beaconInteract(101)
+    eq(again.ok, false, "a second plant is refused")
+    eq(again.reason, "ALREADY_PLANTED", "reason")
+    eq(again.beacon.planted, true, "after PlantDuration the beacon is up")
+    eq(again.beacon.site, "PortBay", "on the pad that was planted")
+    eq(again.beacon.uplinkRemaining, Constants.UplinkDuration, "45 s of uplink to run")
+
+    H.advance(Constants.UplinkDuration)
+    local history = lastHistory(H.snapshot().roundHistory)
+    eq(history.reason, Enums.RoundEndReason.UplinkComplete, "reason")
+    eq(history.winner, Constants.Teams.Raiders, "the attackers win the round")
+    eq(H.snapshot().phase, Enums.Phase.RoundEnd, "the round is over")
+    eq(economy:GetBalance(101), 500 + 3000, "plant +500 and round win +3000 (§5.1)")
+    eq(economy:GetBalance(106), 1500, "the defenders still get the loss award")
+end)
+
+test("2. disable -> 7 s -> BEACON_DISABLED and the defending side takes the round", function()
+    local ctx = freshAction()
+    local economy = H.service("Economy")
+    standOn(PORT_BAY, 101)
+    eq(beaconInteract(101).ok, true, "the raider plants")
+    H.advance(Constants.PlantDuration)
+
+    -- A Warden walks onto the SAME pad: the beacon is a thing in the world, so
+    -- reaching the other site is not reaching it.
+    standOn(PORT_BAY, 106)
+    local started = beaconInteract(106)
+    eq(started.ok, true, "a defender on the planted pad can start a disable")
+    eq(started.action, "DISABLE", "the defending side disables")
+    eq(started.duration, Constants.DisableDuration, "the GDD's 7 s hold")
+
+    H.advance(Constants.DisableDuration)
+    local history = lastHistory(H.snapshot().roundHistory)
+    eq(history.reason, Enums.RoundEndReason.BeaconDisabled, "reason")
+    eq(history.winner, Constants.Teams.Wardens, "the defenders win the round")
+    eq(H.snapshot().phase, Enums.Phase.RoundEnd, "the round is over")
+    eq(economy:GetBalance(106), 500 + 3000, "disable +500 and round win +3000 (§5.1)")
+    eq(economy:GetBalance(101), 1500, "the plant that was disabled pays the loss award only")
+end)
+
+test("3. the round timer with a beacon up -> TIME_EXPIRED_PLANTED, not the no-plant fallback", function()
+    local ctx = freshAction()
+    -- The action phase is 105 s and started at t=20. Plant late — round-relative
+    -- ~70 s (t=90) — so the 4 s plant plus the 45 s uplink (t=139) is still
+    -- running when the round timer fires at t=125. Without the planted-aware
+    -- timeout resolver this round would go to the Wardens on the no-plant
+    -- fallback while the attacking side was holding the objective.
+    H.advance(70)
+    standOn(REACTOR_DECK, 101)
+    eq(beaconInteract(101).ok, true, "the raider plants at the other site")
+    eq(beaconInteract(101).beacon.planted, false, "the plant is still in progress")
+    H.advance(Constants.PlantDuration)
+    H.advance(Constants.RoundDuration - 70 - Constants.PlantDuration)
+
+    local history = lastHistory(H.snapshot().roundHistory)
+    eq(history.reason, Enums.RoundEndReason.TimeExpiredPlanted, "reason")
+    eq(history.winner, Constants.Teams.Raiders, "the attacking side wins the timeout")
+    eq(H.snapshot().phase, Enums.Phase.RoundEnd, "the round is over")
+end)
+
+test("4. the objective resets into the next buy phase", function()
+    local ctx = freshAction()
+    standOn(PORT_BAY, 101)
+    eq(beaconInteract(101).ok, true, "round 1: the raider starts a plant")
+    H.advance(Constants.PlantDuration)
+    eq(beaconInteract(101).beacon.planted, true, "round 1: the beacon is up")
+
+    -- Round 1 ends by elimination instead, so the beacon never completes.
+    killAll(ctx.wardens)
+    H.advance(Constants.RoundEndPause)
+    eq(H.snapshot().phase, Enums.Phase.BuyPhase, "round 2 buy phase")
+    eq(beaconInteract(101).reason, "NOT_IN_ACTION", "the buy phase is not an objective phase")
+
+    H.advance(Constants.BuyPhaseDuration)
+    eq(H.snapshot().phase, Enums.Phase.Action, "round 2 is live")
+    local again = beaconInteract(101)
+    eq(again.ok, true, "round 2 accepts a fresh plant")
+    eq(again.beacon.planted, false, "round 1's beacon did not carry over")
+    eq(again.beacon.uplinkRemaining, 0, "and neither did its uplink")
+end)
+
+test("5. no plant -> the no-plant fallback still decides (TIME_EXPIRED_NOT_PLANTED)", function()
+    local ctx = freshAction()
+    -- Regression guard for the cases above: the resolver must return nil when
+    -- nothing is planted, so _DefaultTimeoutWinner() still hands the round to
+    -- the Wardens.
+    H.advance(Constants.RoundDuration)
+    local history = lastHistory(H.snapshot().roundHistory)
+    eq(history.reason, Enums.RoundEndReason.TimeExpiredNotPlanted, "reason")
+    eq(history.winner, Constants.Teams.Wardens, "the defending side wins an unplanted timeout")
+end)
+
+-- ==========================================================================
 print(("\n%d passed, %d failed"):format(passed, #failed))
 if #failed > 0 then
     for _, failure in failed do
