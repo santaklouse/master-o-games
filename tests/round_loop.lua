@@ -1183,7 +1183,16 @@ test("the client tree boots: every controller's KnitInit resolves", function()
     local reflected = client.knit.GetService("Match")
     eq(reflected.Client, nil, "the client service carries its signals directly, with no .Client proxy")
     eq(type(reflected.PhaseChanged.Connect), "function", "PhaseChanged is a signal on the service object")
-    eq(type(reflected.FetchMatchState.InvokeAsync), "function", "remote methods are invokable on it")
+    -- The remote method shape Knit really gives the client: a FUNCTION returning a
+    -- Promise (docs/services.md:165). The old check asserted an `:InvokeAsync`
+    -- field, which does not exist -- that wrong shape is what let every client
+    -- call in the game throw in Studio while the suite stayed green.
+    eq(type(reflected.FetchMatchState), "function", "remote methods are plain functions on the service object")
+    eq(
+        type(reflected.FetchMatchState().await),
+        "function",
+        "a remote method returns a promise (Knit's ServicePromises default)"
+    )
 end)
 
 test("the controller subscribes to every service signal through the client idiom", function()

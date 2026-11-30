@@ -115,6 +115,78 @@ local lastActive = {} -- playerId -> os.clock()
 local seated = {}
 
 --[[
+    BODY SPAWNING IS THE SERVER'S JOB (2026-11, owner report: "respawn does not
+    work"). §7.3 is "no respawns within a round", but Roblox's own respawner is
+    unconditional: it rebuilds the body a few seconds after death, and
+    PlayerStateService's CharacterAdded mirror then writes the registry's DEAD
+    state straight onto it (hp 0, PlatformStand on, AutoRotate off). The result
+    was a corpse the player could not move or shoot from for the rest of the
+    round, and the next round only revived him by luck of the mirror order.
+
+    With CharacterAutoLoads off this service is the only spawner, and it spawns
+    where a body belongs: once when the player is seated, and once at every round
+    start (spawn-locked buy phase, §4). A dead player therefore stays dead until
+    the round ends and always comes back with a live body — respawn, by design
+    and by code, instead of by engine default.
+
+    `LoadCharacter` is a real Roblox Player method; the headless harness' player
+    stub has none, so a missing one means "no engine to ask" and is not an error.
+]]
+local function loadBody(player, force)
+	if type(player.LoadCharacter) ~= "function" then
+		return false
+	end
+	if force or player.Character == nil then
+		player:LoadCharacter()
+		return true
+	end
+	return false
+end
+
+--[[
+    THE ONE STARTUP DIAGNOSTIC (2026-11). The owner reported that buying,
+    shooting and respawning do not work in Studio and Output said nothing about
+    it. One line, printed when a player is seated, carries the four facts all
+    three symptoms depend on: the phase the FSM is in, the team the player was
+    seated on, his credits and the weapon in hand. Read it first:
+
+        phase=LOBBY          the match never left the lobby -> every buy and shot
+                             is refused by the phase gate (the FSM is not ticking
+                             or never got PlayersToStart seats)
+        team=nil             the player is a SPECTATOR (AFK kick, full server) ->
+                             no round registration, every shot answers DEAD
+        credits/in hand nil  the ledger never issued a loadout -> NOT_OWNED
+        phase=BUY_PHASE, team=Raiders, credits>0, in hand=<weapon>
+                             the server side is healthy; the fault is past the
+                             remotes (see Client/Net/Remote.lua)
+
+    Deferred one step so the round-start listeners (rental reset + registration)
+    have run: the line describes the state the player actually starts in.
+]]
+local function startupReport(player)
+	task.defer(function()
+		-- Gone before the line printed (a leave between seat and this step): say
+		-- nothing. Reading a departed player's balance would also re-create his
+		-- ledger entry (GetBalance goes through _ensure).
+		if not seated[player.UserId] then
+			return
+		end
+		local economy = Knit.GetService("Economy")
+		local loadout = economy:GetLoadout(player.UserId)
+		local inHand = loadout.primary or loadout.sidearm or loadout.melee
+		print(
+			("[BEACON PROTOCOL] seat %d | phase=%s team=%s credits=%s in hand=%s"):format(
+				player.UserId,
+				tostring(sm:GetPhase()),
+				tostring(sm:GetPlayerTeam(player.UserId)),
+				tostring(economy:GetBalance(player.UserId)),
+				tostring(inHand)
+			)
+		)
+	end)
+end
+
+--[[
     The ONE join path. Knit `task.spawn`s every service's KnitStart after all
     KnitInit calls resolve (packages/knit/src/KnitServer.lua:445-454), so a
     player can already be in the game — Studio Play's local player always is —
@@ -136,6 +208,10 @@ local function seatPlayer(player)
 	if result.role ~= Shared.Enums.Role.Spectator and result.role ~= Shared.Enums.Role.Waitlist then
 		Knit.GetService("PlayerState"):RegisterForRound(player.UserId, result.team)
 	end
+	-- A body for everyone (CharacterAutoLoads is off: nothing else spawns one), and
+	-- Output gets the one diagnostic line.
+	loadBody(player)
+	startupReport(player)
 end
 
 -- Knit signal markers are placeholders until Knit.Start binds remotes; only
@@ -157,6 +233,10 @@ local CLIENT_SIGNALS = {
 }
 
 function MatchService:KnitStart()
+	-- The engine must not respawn bodies behind our back (see loadBody above):
+	-- from here on, a body exists because this service asked for one.
+	Players.CharacterAutoLoads = false
+
 	-- Wire SM events -> Knit remote signals (single payload, fire all).
 	for _, eventName in CLIENT_SIGNALS do
 		local signal = self.Client[eventName]
@@ -426,7 +506,13 @@ function MatchService:_BeginRound()
 		local team = sm:GetPlayerTeam(player.UserId)
 		if team ~= nil then
 			economy:ResetRentals(player.UserId)
+			-- Registration FIRST, body second: the fresh body is mirrored from the
+			-- registry the moment its CharacterAdded lands, so it must already say
+			-- alive or the new body is written dead (see loadBody).
 			playerState:RegisterForRound(player.UserId, team)
+			-- §4/§7.3 respawn point: every seated player starts the round on a
+			-- spawn pad with a live body, including whoever died last round.
+			loadBody(player, true)
 		end
 	end
 end
