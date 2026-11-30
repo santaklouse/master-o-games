@@ -15,6 +15,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Knit = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Knit"))
 
 local EventBus = require(script.Parent.Parent.UI.EventBus)
+-- The ONE client→server call shape (Client/Net/Remote.lua): a Knit Client method
+-- is a function returning a Promise, not an `:InvokeAsync` field.
+local Remote = require(script.Parent.Parent.Net.Remote)
 
 local MatchController = Knit.CreateController({
 	Name = "Match",
@@ -84,10 +87,8 @@ function MatchController:KnitStart()
 
 	-- Bootstrap HUD state (phase, round, scores, teams) for late joiners.
 	task.spawn(function()
-		local ok, snapshot = pcall(function()
-			return match.FetchMatchState:InvokeAsync()
-		end)
-		if ok and snapshot then
+		local snapshot = Remote.call(match.FetchMatchState)
+		if snapshot then
 			EventBus.Publish("MatchSnapshot", snapshot)
 		end
 	end)
@@ -96,9 +97,7 @@ function MatchController:KnitStart()
 	task.spawn(function()
 		while true do
 			task.wait(5)
-			pcall(function()
-				match.ReportActive:InvokeAsync()
-			end)
+			Remote.call(match.ReportActive)
 		end
 	end)
 end
