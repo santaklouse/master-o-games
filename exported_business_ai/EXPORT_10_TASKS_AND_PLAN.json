@@ -1,0 +1,427 @@
+{
+  "generated_at": "2026-11-30T15:45:00Z",
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "Land the solo-start branch in main",
+      "description": "The P2B solo-start branch was finished but unmerged: a single player can start and finish a round, plus two client input fixes and the R-key rematch vote.",
+      "status": "done",
+      "priority": "high",
+      "assignee_agent_id": "dc2c86e7-81da-422e-ae42-e6cbc8400a5e",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:46:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": ["T-002"],
+      "checklist": [
+        {"item": "Branch pushed and PR opened", "done": true},
+        {"item": "PR reviewed and squash-merged", "done": true},
+        {"item": "Checks re-run on merged main", "done": true}
+      ],
+      "acceptance_criteria": [
+        "A solo player can start and complete a round",
+        "Harness green on merged main",
+        "rojo build succeeds"
+      ],
+      "outputs": ["https://github.com/santaklouse/master-o-games/pull/7", "main at 9b8d162, 79/79 checks"],
+      "notes": "A PR for the branch already existed with a stale description claiming 74 passing and 'do not merge before the new cases land'. The member rewrote it rather than opening a duplicate."
+    },
+    {
+      "id": "T-002",
+      "title": "Playable pass: first person and a readable HUD",
+      "description": "The owner could not work out how to shoot because nothing was on screen. Set the place to first person and build a minimal HUD: crosshair, phase and round timer, credits, weapon in hand, always-visible controls line, buy-phase prompt, hitmarker.",
+      "status": "done",
+      "priority": "high",
+      "assignee_agent_id": "98c25b99-d69c-4155-994e-0af2c1e92ad4",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T22:40:00Z",
+      "due_at": null,
+      "depends_on": ["T-001"],
+      "blocking": ["T-004"],
+      "checklist": [
+        {"item": "CameraMode locked to first person in the place file", "done": true},
+        {"item": "HUD built on the EventBus seam", "done": true},
+        {"item": "Checks green", "done": true},
+        {"item": "HUD visually verified in Studio", "done": false}
+      ],
+      "acceptance_criteria": [
+        "The place opens in first person with no script running",
+        "Crosshair, phase, credits, weapon and controls are on screen",
+        "Harness stays green"
+      ],
+      "outputs": ["https://github.com/santaklouse/master-o-games/pull/8", "main at dea22ca, 79/79 checks", "CameraMode=1 and zoom 0.5 verified in the built XML"],
+      "notes": "No kill feed: no kill event exists on the seam and it was out of scope. The round timer is a local display countdown, never authority."
+    },
+    {
+      "id": "T-003",
+      "title": "BEACON objective logic",
+      "description": "Make a round winnable by the objective: plant at one of two sites, hold a 45 s uplink to win as attackers; disable in 7 s to win as defenders; planted at time-out awards attackers. Includes the side-swap fix so the correct team is credited after round 3.",
+      "status": "done",
+      "priority": "high",
+      "assignee_agent_id": "98c25b99-d69c-4155-994e-0af2c1e92ad4",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-29T10:00:00Z",
+      "due_at": null,
+      "depends_on": ["T-001"],
+      "blocking": [],
+      "checklist": [
+        {"item": "BeaconObjective module with plant/disable/uplink state", "done": true},
+        {"item": "Hosted on MatchService, resets each buy phase", "done": true},
+        {"item": "Planted-aware timeout resolver", "done": true},
+        {"item": "Side-swap fix to both report methods", "done": true},
+        {"item": "Five harness cases", "done": true}
+      ],
+      "acceptance_criteria": [
+        "Plant then 45 s resolves UPLINK_COMPLETE",
+        "Disable then 7 s resolves BEACON_DISABLED",
+        "Planted at 105 s resolves TIME_EXPIRED_PLANTED",
+        "No-plant round still resolves TIME_EXPIRED_NOT_PLANTED",
+        "Harness green with the new cases"
+      ],
+      "outputs": ["https://github.com/santaklouse/master-o-games/pull/9", "main at 7149424, 84/84 checks"],
+      "notes": "The 500-credit plant bonus is paid when the uplink completes, so a plant that gets disabled earns nothing. Reach is measured horizontally. A hold runs from the press; there is no key-up remote in this slice."
+    },
+    {
+      "id": "T-004",
+      "title": "Fix buy, fire and respawn in Studio",
+      "description": "Every client-to-server call used Service.Method:InvokeAsync, a shape Knit does not provide. Calls failed silently inside a pcall, so the buy keys, the trigger, the loadout, the keepalive, the rematch vote and the beacon interaction all did nothing in the real build. Respawn also rebuilt a dead body and wrote the dead registry state onto it.",
+      "status": "review",
+      "priority": "critical",
+      "assignee_agent_id": "98c25b99-d69c-4155-994e-0af2c1e92ad4",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:00:00Z",
+      "due_at": null,
+      "depends_on": ["T-002"],
+      "blocking": ["T-005", "T-012", "T-013"],
+      "checklist": [
+        {"item": "Root cause found and named", "done": true},
+        {"item": "Client Remote module with one call shape", "done": true},
+        {"item": "Harness stub made Knit-faithful and pinned by a shape test", "done": true},
+        {"item": "Respawn reworked: CharacterAutoLoads off, body loaded on seat and at round start", "done": true},
+        {"item": "Startup diagnostic line printing phase, team, credits, weapon", "done": true},
+        {"item": "Checks green on the branch", "done": true},
+        {"item": "Merged to main", "done": false}
+      ],
+      "acceptance_criteria": [
+        "Buy keys purchase in the real build",
+        "Left click fires in the real build",
+        "A dead player is respawned correctly at round start",
+        "Harness green with the corrected Knit stub"
+      ],
+      "outputs": ["https://github.com/santaklouse/master-o-games/pull/10 (open, unmerged)", "84/84 checks on the branch, selene 0 errors, stylua clean, rojo build OK"],
+      "notes": "BLOCKED: the merge approval expired unanswered on 2026-11-30. The lead cannot self-approve. Nothing ships until the owner approves. This is the highest-priority item in the business."
+    },
+    {
+      "id": "T-005",
+      "title": "First-person viewmodel: a visible gun in hand",
+      "description": "The owner wants to see what they are holding. Three blocky silhouettes built from Parts (melee, CQB-2, ARC-5), parented to the camera, with a recoil kick and a muzzle flash so firing is visible even on a miss.",
+      "status": "backlog",
+      "priority": "high",
+      "assignee_agent_id": "98c25b99-d69c-4155-994e-0af2c1e92ad4",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:20:00Z",
+      "due_at": null,
+      "depends_on": ["T-004"],
+      "blocking": [],
+      "checklist": [
+        {"item": "Specification written (design/first-person-viewmodel.md)", "done": true},
+        {"item": "Model builder and updater implemented", "done": false},
+        {"item": "Recoil kick and muzzle flash", "done": false},
+        {"item": "Swaps on LoadoutChanged", "done": false}
+      ],
+      "acceptance_criteria": [
+        "The weapon in hand is visible in first person and matches the HUD's name",
+        "It never covers the crosshair",
+        "Firing produces a visible kick and flash",
+        "Harness green, selene clean, stylua clean, rojo build succeeds"
+      ],
+      "outputs": ["/home/team/shared/design/first-person-viewmodel.md"],
+      "notes": "Queued behind T-004 so the owner does not have to download twice."
+    },
+    {
+      "id": "T-006",
+      "title": "Clear the five map-spec failures",
+      "description": "Meridian Docks does not match its own cover and sightline spec: MD_SiteBPillarW is 5 studs tall where its C3 class says 9; TideBridgeW and TideBridgeE give a 43-stud free run against a 57-stud spec; CausewayMid gives 19 against 26.",
+      "status": "backlog",
+      "priority": "high",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:10:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": [],
+      "checklist": [
+        {"item": "Pillar height corrected to its class", "done": false},
+        {"item": "Tide Bridge blockers placed on the declared line", "done": false},
+        {"item": "Causeway Mid blocker placed on the declared line", "done": false},
+        {"item": "Map regenerated through tools/gen_map.luau", "done": false}
+      ],
+      "acceptance_criteria": [
+        "lune run tests/map_sightlines.lua reports 0 failed",
+        "rojo build still succeeds and the place still contains the map"
+      ],
+      "outputs": [],
+      "notes": "Unassigned. Fits the Lead Developer or the Technical Artist. The generator is tools/gen_map.luau; the data is map/meridian_docks.luau."
+    },
+    {
+      "id": "T-007",
+      "title": "Clickable buy menu and kill feed",
+      "description": "Replace the keyboard-only buy path with an on-screen menu, and add a kill feed. Both ride the existing EventBus seam. The kill feed needs a kill event published first, which does not exist today.",
+      "status": "backlog",
+      "priority": "medium",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:10:00Z",
+      "due_at": null,
+      "depends_on": ["T-004"],
+      "blocking": [],
+      "checklist": [
+        {"item": "Kill event published on the seam", "done": false},
+        {"item": "Buy menu UI on the EventBus", "done": false},
+        {"item": "Kill feed UI", "done": false}
+      ],
+      "acceptance_criteria": [
+        "A player can buy with the mouse during the buy phase",
+        "Kills appear in a feed with the killer and the victim"
+      ],
+      "outputs": [],
+      "notes": "Unassigned. UI/UX Designer plus the Gameplay Scripter for the wiring."
+    },
+    {
+      "id": "T-008",
+      "title": "Reconstruct the GDD",
+      "description": "The design document the code cites (gdd/tactical-fps-mvp-gdd.md) did not survive the machine rebuild. Only the durations and end reasons in Constants.lua and Enums.lua and the art-spec numbers in the map tests survive.",
+      "status": "backlog",
+      "priority": "medium",
+      "assignee_agent_id": "45de117f-3d2b-4d06-b91b-5cdb61587ac1",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:10:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": [],
+      "checklist": [
+        {"item": "Ask the owner whether a copy survives outside the workspace", "done": false},
+        {"item": "Reconstruct sections cited by the code", "done": false},
+        {"item": "Reconcile the reconstruction against Constants and Enums", "done": false}
+      ],
+      "acceptance_criteria": [
+        "Every section referenced in code comments exists in the document",
+        "No number in the document contradicts Constants.lua or Enums.lua"
+      ],
+      "outputs": [],
+      "notes": "Do not start before asking the owner: a recovered original is worth more than a reconstruction."
+    },
+    {
+      "id": "T-009",
+      "title": "Publish the build to the site",
+      "description": "Build from main, copy the artefact into the site's public directory, publish, and verify the served bytes match the build by checksum.",
+      "status": "done",
+      "priority": "medium",
+      "assignee_agent_id": "lead",
+      "created_by_agent_id": "owner",
+      "created_at": "2026-11-28T22:00:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": [],
+      "checklist": [
+        {"item": "Download page written", "done": true},
+        {"item": "Artefact copied and published", "done": true},
+        {"item": "Checksum of the served file verified", "done": true}
+      ],
+      "acceptance_criteria": [
+        "The public URL serves a file byte-identical to the build from main"
+      ],
+      "outputs": ["https://2c1ce93d356c9094a4232ddf30b8340c.cto.site", "public/beacon-protocol.rbxl"],
+      "notes": "Recurring: must be re-run after every merge to main. Currently serving the pre-BEACON build because T-004 is unmerged."
+    },
+    {
+      "id": "T-010",
+      "title": "Install the Roblox dev toolchain",
+      "description": "The machine had no rojo, lune, selene or stylua, so nothing could be built or tested. Installed to /home/team/.local/bin with a reinstall script, because /opt and /usr/local are root-owned and the machine is rebuilt without warning.",
+      "status": "done",
+      "priority": "medium",
+      "assignee_agent_id": "lead",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:05:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": ["T-001", "T-002", "T-003", "T-004"],
+      "checklist": [
+        {"item": "rojo 7.7.1, lune 0.11.1, selene 0.32.0, stylua 2.3.0 installed", "done": true},
+        {"item": "Reinstall script written", "done": true}
+      ],
+      "acceptance_criteria": ["All four tools on PATH and reporting versions"],
+      "outputs": ["/home/team/shared/setup-toolchain.sh"],
+      "notes": "Lost on every machine rebuild; the script restores it in one command."
+    },
+    {
+      "id": "T-011",
+      "title": "Decide round-1 starting credits",
+      "description": "The ledger starts every player at 0 credits, so the first buy phase of a session has nothing affordable — not even the 1200-credit entry rifle. A new player presses 1 and is told they cannot afford anything.",
+      "status": "backlog",
+      "priority": "critical",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:40:00Z",
+      "due_at": null,
+      "depends_on": [],
+      "blocking": ["T-013"],
+      "checklist": [
+        {"item": "Owner decides: starting balance, or a free sidearm, or no buy phase in round 1", "done": false},
+        {"item": "Economy config and tests updated", "done": false}
+      ],
+      "acceptance_criteria": [
+        "A player can obtain a ranged weapon in round 1 without waiting for a payout"
+      ],
+      "outputs": [],
+      "notes": "Owner decision, not a team decision. Surfaced by the seat diagnostic added in T-004."
+    },
+    {
+      "id": "T-012",
+      "title": "Rewrite the stale site copy",
+      "description": "The download page still claims '79 headless checks' and lists the BEACON objective under 'Not in it yet'. Both are false after T-003. The page's honesty is a deliberate design choice and it currently misstates the build.",
+      "status": "backlog",
+      "priority": "high",
+      "assignee_agent_id": "lead",
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:40:00Z",
+      "due_at": null,
+      "depends_on": ["T-004"],
+      "blocking": [],
+      "checklist": [
+        {"item": "Check count corrected", "done": false},
+        {"item": "BEACON moved to the shipped list", "done": false},
+        {"item": "Page republished with the new build", "done": false}
+      ],
+      "acceptance_criteria": [
+        "Every claim on the page is true of the artefact served beside it"
+      ],
+      "outputs": [],
+      "notes": "Do this in the same pass as publishing the T-004 build, so the owner downloads once."
+    },
+    {
+      "id": "T-013",
+      "title": "Owner playtest of the fixed build",
+      "description": "The owner is the only person with Roblox Studio. Buy, fire and respawn have never been confirmed working in the real engine.",
+      "status": "in_progress",
+      "priority": "medium",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:00:00Z",
+      "due_at": null,
+      "depends_on": ["T-004", "T-011"],
+      "blocking": [],
+      "checklist": [
+        {"item": "Owner downloads the fixed build", "done": false},
+        {"item": "Buy works in the buy phase", "done": false},
+        {"item": "Left click fires", "done": false},
+        {"item": "Death and respawn behave", "done": false},
+        {"item": "HUD is legible at 1080p", "done": false}
+      ],
+      "acceptance_criteria": [
+        "The owner completes a full round without asking how to do anything"
+      ],
+      "outputs": [],
+      "notes": "Blocked on T-004 merging. The first playtest (2026-11-30) found buy, fire and respawn broken — that is the report that produced T-004."
+    },
+    {
+      "id": "T-014",
+      "title": "Design the monetisation layer",
+      "description": "No commercial layer exists: no products, prices, tiers, offer or funnel. Deliberately deferred until the loop is playable end to end.",
+      "status": "backlog",
+      "priority": "low",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-28T21:10:00Z",
+      "due_at": null,
+      "depends_on": ["T-013"],
+      "blocking": ["T-015"],
+      "checklist": [
+        {"item": "Decide the model: game passes, developer products, or neither", "done": false},
+        {"item": "Price points grounded in comparable games", "done": false},
+        {"item": "Robux economy reconciled with the credit economy", "done": false}
+      ],
+      "acceptance_criteria": [
+        "A monetisation design that does not break competitive fairness"
+      ],
+      "outputs": [],
+      "notes": "Roblox monetisation runs on Robux, not Stripe. Market Analyst should do the comparable research first."
+    },
+    {
+      "id": "T-015",
+      "title": "Set up a commercial surface",
+      "description": "The business cannot take money: no payment provider is connected and the platform plan is free, which also blocks email, schedules and custom domains.",
+      "status": "backlog",
+      "priority": "low",
+      "assignee_agent_id": null,
+      "created_by_agent_id": "lead",
+      "created_at": "2026-11-30T15:40:00Z",
+      "due_at": null,
+      "depends_on": ["T-014"],
+      "blocking": [],
+      "checklist": [
+        {"item": "Owner chooses a plan tier", "done": false},
+        {"item": "Payment provider connected", "done": false}
+      ],
+      "acceptance_criteria": ["The business can take a real payment"],
+      "outputs": [],
+      "notes": "Owner action. Nothing to migrate — no products, prices or customers exist."
+    }
+  ],
+  "roadmap": [
+    {
+      "phase": "1",
+      "name": "Core netcode and match loop",
+      "goal": "A server-authoritative round that starts, resolves and settles, with a real map in the place.",
+      "timeframe": "completed 2026-11-28",
+      "task_ids": ["T-010", "T-001"],
+      "success_metrics": ["rojo build succeeds", "headless harness green", "a solo player can start and finish a round"],
+      "depends_on_phases": []
+    },
+    {
+      "phase": "2",
+      "name": "Playable MVP",
+      "goal": "A build the owner can open in Studio and play without being told what to do: first person, a readable HUD, a visible weapon, a working buy phase, and a round winnable by the objective.",
+      "timeframe": "in progress as of 2026-11-30",
+      "task_ids": ["T-002", "T-003", "T-004", "T-005", "T-006", "T-011", "T-012", "T-013"],
+      "success_metrics": [
+        "buy, fire and respawn confirmed working in Studio",
+        "a player obtains a weapon in round 1",
+        "a round can be won by the BEACON objective",
+        "map checks at 0 failed",
+        "owner completes a round without asking how"
+      ],
+      "depends_on_phases": ["1"]
+    },
+    {
+      "phase": "3",
+      "name": "Content and polish",
+      "goal": "Make the game feel like a game rather than a blockout: buy menu, kill feed, art pass, sound.",
+      "timeframe": "not scheduled",
+      "task_ids": ["T-007", "T-008"],
+      "success_metrics": ["kill feed live", "clickable buy menu", "map art pass matches the art spec"],
+      "depends_on_phases": ["2"]
+    },
+    {
+      "phase": "4",
+      "name": "Monetisation and launch",
+      "goal": "Turn a playable game into a business: a monetisation design, a commercial surface, an audience.",
+      "timeframe": "not scheduled",
+      "task_ids": ["T-014", "T-015"],
+      "success_metrics": ["first real payment", "first retained player cohort"],
+      "depends_on_phases": ["3"]
+    }
+  ],
+  "summary": {
+    "total": 15,
+    "by_status": {"done": 5, "review": 1, "in_progress": 1, "backlog": 8, "blocked": 0, "dropped": 0},
+    "by_priority": {"critical": 2, "high": 6, "medium": 5, "low": 2},
+    "by_agent": {
+      "lead": 3,
+      "98c25b99-d69c-4155-994e-0af2c1e92ad4": 4,
+      "dc2c86e7-81da-422e-ae42-e6cbc8400a5e": 1,
+      "45de117f-3d2b-4d06-b91b-5cdb61587ac1": 1,
+      "unassigned": 6
+    }
+  }
+}

@@ -1,0 +1,236 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-30T15:45:00Z",
+  "business_id": "263cd5aa-8901-4654-8063-9b5276f4bca8",
+  "business_name": "Master Operator Games",
+  "agents": [
+    {
+      "id": "lead",
+      "name": "Team Lead (Operator)",
+      "role": "lead",
+      "goal": "Turn the owner's direction into small, verifiable units of work, route each to the member whose role fits it, review and merge what comes back, and keep the business plan and the owner's picture of reality in sync.",
+      "inputs": [
+        "Owner messages in chat (Russian)",
+        "team_status: roster, active delegations, linked repositories, secret names",
+        "Delegation reports from members",
+        "Repository state (git log, branches, pull requests)",
+        "Business plan revisions and the owner's ratification"
+      ],
+      "outputs": [
+        "Delegation briefs (under 100 words, one small task each)",
+        "Specification files under /home/team/shared/design/*.md",
+        "Pull request merges (squash)",
+        "Business plan revisions",
+        "Owner-facing progress reports in Russian"
+      ],
+      "tools": [
+        "delegate",
+        "team_status",
+        "merge_pr",
+        "get_delegation_report",
+        "update_business_plan",
+        "set_business_name",
+        "add_member / remove_member",
+        "get_git_credentials",
+        "shell (bash)",
+        "agent-browser",
+        "website publish (bun run publish)",
+        "get_finance_overview / stripe_read",
+        "generate_image",
+        "search_tools (MCP discovery)"
+      ],
+      "model": "DeepSeek V4.1 Flash 1017",
+      "permissions": {
+        "code_access": true,
+        "can_merge_pull_requests": true,
+        "can_delegate": true,
+        "can_hire_and_fire": true,
+        "can_publish_site": true,
+        "can_edit_business_plan": true,
+        "can_spend_money": false
+      },
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "The lead's operating instructions are visible to the lead but are platform-supplied and were not exported verbatim. EXPORT_06_PROMPTS.md records the parts that are observable in behaviour: serialised write delegations, one write delegation at a time plus up to three read-only, a 100-word brief limit, merge authority, and the rule that the lead does not do substantial task work itself.",
+      "output_format": "Chat prose to the owner (short, direct, Russian), plus tool calls. Delegation briefs are a single imperative paragraph. Specs are markdown files with an explicit in-scope / out-of-scope split.",
+      "examples": [
+        "Delegation brief: 'Build the BEACON objective slice exactly as specified in /home/team/shared/design/beacon-objective-slice.md, on branch feat/beacon-objective. Run lune run tests/round_loop.lua, selene src, stylua --check src and rojo build before committing; all must pass with no new warnings. Commit, push, open a PR into main and report the URL.'"
+      ],
+      "escalations": [
+        "A decision only the owner can make (money, pricing, brand, scope)",
+        "A credential the owner holds",
+        "A browser wall only a person can pass"
+      ],
+      "delegates_to": [
+        "agent-roblox-game-designer",
+        "agent-roblox-gameplay-scripter",
+        "agent-roblox-lead-developer",
+        "agent-roblox-market-analyst",
+        "agent-roblox-technical-artist",
+        "agent-roblox-trend-researcher",
+        "agent-roblox-ui-ux-designer"
+      ],
+      "receives_from": [
+        "owner"
+      ]
+    },
+    {
+      "id": "45de117f-3d2b-4d06-b91b-5cdb61587ac1",
+      "name": "Roblox Game Designer",
+      "role": "game_designer",
+      "user": "agent-roblox-game-designer",
+      "goal": "Turn high-level concepts into detailed, buildable game design documents: core loops, progression systems, economy design and creative direction.",
+      "inputs": [
+        "Owner's creative direction",
+        "Lead's delegation brief",
+        "Existing code, constants and tests (the surviving design contract)"
+      ],
+      "outputs": [
+        "Game Design Documents (GDD)",
+        "Core loop and progression specifications",
+        "Economy and balance tables",
+        "Scope definitions with explicit in-scope / out-of-scope splits"
+      ],
+      "tools": ["file read/write in /home/team/shared", "shell", "git (if code-access granted)"],
+      "model": "unknown",
+      "permissions": {"code_access": "unknown", "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert in game design, core loops, progression systems, and creative direction. Transforms high-level concepts into detailed Game Design Documents (GDD).'",
+      "output_format": "Markdown documents, one page per system, numbers concrete enough for a scripter to build from.",
+      "examples": [],
+      "escalations": ["Design decisions that change the product's scope or identity"],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "98c25b99-d69c-4155-994e-0af2c1e92ad4",
+      "name": "Roblox Gameplay Scripter",
+      "role": "gameplay_scripter",
+      "user": "agent-roblox-gameplay-scripter",
+      "goal": "Implement gameplay mechanics in Luau inside the Rojo/Knit framework: player input, combat, objectives, economy hooks, client HUD wiring.",
+      "inputs": [
+        "Specification files from the lead (/home/team/shared/design/*.md)",
+        "The repository at its current main",
+        "Existing harness and tests"
+      ],
+      "outputs": [
+        "Feature branches with a single focused commit set",
+        "Pull requests into main with a factual description",
+        "New or updated headless harness cases",
+        "A report naming what changed, what was verified, and what was deliberately left out"
+      ],
+      "tools": ["shell", "git (code-access confirmed: pushed branches and opened PRs)", "lune", "rojo", "selene", "stylua", "file read/write in /home/team/shared"],
+      "model": "unknown",
+      "permissions": {"code_access": true, "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert Roblox Luau scripter focused on gameplay mechanics, NPC AI, and tool systems. Works within Rojo/Knit frameworks.'",
+      "output_format": "A short report opening with a completeness verdict (e.g. 'FULLY COMPLETE'), the PR URL, what changed, what was verified with exact numbers, choices made where the spec was silent, and what was left out.",
+      "examples": [
+        "Report excerpt: 'PR: https://github.com/santaklouse/master-o-games/pull/9 — new pure-Luau Logic/BeaconObjective.lua ... Five new harness cases: lune run tests/round_loop.lua is 84 passed / 0 failed (was 79); selene 0 errors; stylua clean; rojo build succeeds.'",
+        "Report excerpt: 'Every client-to-server call used a Knit shape that doesn't exist: Service.Method:InvokeAsync(...). ... It stayed green headlessly because the harness's fake client Knit exposed { InvokeAsync = fn } — it implemented the wrong shape, so 84/84 proved a call the engine never provides.'"
+      ],
+      "escalations": [
+        "A design question the spec does not answer (e.g. when the plant bonus should be paid)",
+        "A behaviour that cannot be verified without Roblox Studio"
+      ],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "dc2c86e7-81da-422e-ae42-e6cbc8400a5e",
+      "name": "Roblox Lead Developer",
+      "role": "lead_developer",
+      "user": "agent-roblox-lead-developer",
+      "goal": "Own architecture and repository hygiene: Rojo/Knit project structure, place configuration, branch and PR mechanics, build integrity.",
+      "inputs": ["Repository state", "Lead's delegation brief", "Toolchain on PATH"],
+      "outputs": ["Pull requests", "Project/place configuration changes", "Branch hygiene and merges preparation"],
+      "tools": ["shell", "git (code-access confirmed)", "gh", "rojo", "lune", "selene", "stylua"],
+      "model": "unknown",
+      "permissions": {"code_access": true, "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert Roblox Luau developer. Experienced with Rojo, Knit, and modern Roblox development workflows. Sets up scalable game architectures.'",
+      "output_format": "Report naming the PR URL, the commits, what was verified, and any discrepancy found (e.g. a stale PR description).",
+      "examples": [
+        "Report excerpt: 'The branch and an open PR for it already existed, but its description was stale — it claimed 74 passing and said \"do not merge before the new cases land\" ... so I rewrote the title and body rather than opening a duplicate.'"
+      ],
+      "escalations": ["A merge that needs a decision the lead has not made"],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "34886409-bf24-46fa-865e-e6da0e1478bf",
+      "name": "Roblox Market Analyst",
+      "role": "market_analyst",
+      "user": "agent-roblox-market-analyst",
+      "goal": "Analyse Roblox platform trends, monetisation strategies and player psychology; identify gaps the product can occupy.",
+      "inputs": ["Public Roblox platform data", "Lead's research brief"],
+      "outputs": ["Market and monetisation analyses", "Comparable-game breakdowns", "Recommendations grounded in observed data"],
+      "tools": ["shell", "web browsing"],
+      "model": "unknown",
+      "permissions": {"code_access": "unknown", "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert in Roblox platform trends, monetization strategies, and player psychology. Able to research current top-performing games and identify gaps in the market.'",
+      "output_format": "unknown — this member has not yet been delegated work in this business.",
+      "examples": [],
+      "escalations": [],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "dbb4a8a7-b28a-45ca-8696-818d9885d075",
+      "name": "Roblox Technical Artist",
+      "role": "technical_artist",
+      "user": "agent-roblox-technical-artist",
+      "goal": "Own lighting, post-processing and particle systems so the game has atmosphere and readable feedback.",
+      "inputs": ["Map and place configuration", "Lead's delegation brief"],
+      "outputs": ["Lighting and post-processing configuration", "VFX (muzzle flash, impact, atmosphere)"],
+      "tools": ["shell", "git (if code-access granted)"],
+      "model": "unknown",
+      "permissions": {"code_access": "unknown", "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert in Roblox lighting, post-processing, and particle systems (VFX). Able to create immersive atmospheres and player-centric effects.'",
+      "output_format": "unknown — this member has not yet been delegated work in this business.",
+      "examples": [],
+      "escalations": [],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "b058e9e5-7bc2-4f0d-a5d2-f23302a86215",
+      "name": "Roblox Trend Researcher",
+      "role": "trend_researcher",
+      "user": "agent-roblox-trend-researcher",
+      "goal": "Collect and analyse Roblox platform data: front-page games, player counts, update logs, community sentiment.",
+      "inputs": ["Public platform listings", "Community channels", "Lead's research brief"],
+      "outputs": ["Trend reports", "Player-count and update-cadence tracking", "Sentiment summaries"],
+      "tools": ["shell", "web browsing"],
+      "model": "unknown",
+      "permissions": {"code_access": "unknown", "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert in data collection and trend analysis on the Roblox platform. Proficient in scraping (if allowed) or manually auditing front-page games.'",
+      "output_format": "unknown — this member has not yet been delegated work in this business.",
+      "examples": [],
+      "escalations": [],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    },
+    {
+      "id": "6ff2263c-46c8-4b4c-b44d-08c46221842f",
+      "name": "Roblox UI/UX Designer",
+      "role": "ui_ux_designer",
+      "user": "agent-roblox-ui-ux-designer",
+      "goal": "Design interfaces that are readable in play: HUD layout, navigation, monetisation placement, aesthetic consistency.",
+      "inputs": ["Specification files", "Screenshots or descriptions of the current screen", "Lead's delegation brief"],
+      "outputs": ["UI specifications", "HUD layouts", "Interface implementations or prototypes"],
+      "tools": ["shell", "git (if code-access granted)"],
+      "model": "unknown",
+      "permissions": {"code_access": "unknown", "can_merge_pull_requests": false, "can_delegate": false},
+      "system_prompt": "NEEDS_RECONSTRUCTION",
+      "system_prompt_note": "Role description only: 'Expert in designing user interfaces and user experiences specifically for the Roblox platform. Focuses on intuitive navigation, monetization placement, and aesthetic consistency.'",
+      "output_format": "unknown — this member has not yet been delegated work in this business.",
+      "examples": [],
+      "escalations": [],
+      "delegates_to": [],
+      "receives_from": ["lead"]
+    }
+  ]
+}

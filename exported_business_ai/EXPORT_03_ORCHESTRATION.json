@@ -1,0 +1,164 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-11-30T15:45:00Z",
+  "nodes": [
+    {"id": "owner", "kind": "human", "name": "Business owner"},
+    {"id": "lead", "kind": "agent", "name": "Team Lead (Operator)"},
+    {"id": "agent-roblox-game-designer", "kind": "agent", "name": "Roblox Game Designer"},
+    {"id": "agent-roblox-gameplay-scripter", "kind": "agent", "name": "Roblox Gameplay Scripter"},
+    {"id": "agent-roblox-lead-developer", "kind": "agent", "name": "Roblox Lead Developer"},
+    {"id": "agent-roblox-market-analyst", "kind": "agent", "name": "Roblox Market Analyst"},
+    {"id": "agent-roblox-technical-artist", "kind": "agent", "name": "Roblox Technical Artist"},
+    {"id": "agent-roblox-trend-researcher", "kind": "agent", "name": "Roblox Trend Researcher"},
+    {"id": "agent-roblox-ui-ux-designer", "kind": "agent", "name": "Roblox UI/UX Designer"}
+  ],
+  "edges": [
+    {
+      "from": "owner",
+      "to": "lead",
+      "type": "direction",
+      "data_format": "Free-form chat message, usually Russian. May be a question, a direction, a bug report, or a scope change.",
+      "trigger": "Whenever the owner writes."
+    },
+    {
+      "from": "lead",
+      "to": "owner",
+      "type": "report",
+      "data_format": "Short chat prose: what was done, what was verified, what is next, and any decision only the owner can make.",
+      "trigger": "On every completed unit of work, and on every blocker."
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-gameplay-scripter",
+      "type": "delegate",
+      "data_format": "Brief under 100 words naming the spec file path, the branch name, and the checks to run. Longer specifications live as markdown files under /home/team/shared/design/.",
+      "trigger": "When a gameplay, objective or client-HUD unit of work is next in the plan.",
+      "capacity": "write-capable; only one write delegation may run across the whole team at a time"
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-lead-developer",
+      "type": "delegate",
+      "data_format": "Brief under 100 words naming the branch, the place/configuration change, and the checks.",
+      "trigger": "Architecture, place configuration, branch and PR mechanics.",
+      "capacity": "write-capable; serialised with every other write delegation"
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-game-designer",
+      "type": "delegate",
+      "data_format": "Brief under 100 words naming the document path and the exact sections required.",
+      "trigger": "When a design contract is missing or a feature needs a specification before it can be built.",
+      "capacity": "write-capable; serialised"
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-market-analyst",
+      "type": "delegate",
+      "data_format": "Research brief. Never read_only when the answer requires the web or a command.",
+      "trigger": "Monetisation or positioning research. Not yet used."
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-trend-researcher",
+      "type": "delegate",
+      "data_format": "Research brief.",
+      "trigger": "Platform trend work. Not yet used."
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-technical-artist",
+      "type": "delegate",
+      "data_format": "Brief naming the lighting or VFX target and the file to change.",
+      "trigger": "Atmosphere or feedback work. Not yet used."
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-ui-ux-designer",
+      "type": "delegate",
+      "data_format": "Brief naming the screen, the constraints, and the spec file.",
+      "trigger": "HUD and menu work beyond what the scripter can wire alone. Not yet used."
+    },
+    {
+      "from": "agent-roblox-gameplay-scripter",
+      "to": "lead",
+      "type": "handoff",
+      "data_format": "Report opening with a completeness verdict, the pull request URL, what changed, exact verification numbers, choices made where the spec was silent, and what was left out.",
+      "trigger": "On finishing a delegation."
+    },
+    {
+      "from": "agent-roblox-lead-developer",
+      "to": "lead",
+      "type": "handoff",
+      "data_format": "Same report shape, plus any discrepancy discovered in the repository.",
+      "trigger": "On finishing a delegation."
+    },
+    {
+      "from": "lead",
+      "to": "repository",
+      "type": "review",
+      "data_format": "Re-runs the repository's own checks on the merged main (build, harness, selene, stylua), then squash-merges the pull request.",
+      "trigger": "Every pull request, before it lands."
+    },
+    {
+      "from": "lead",
+      "to": "agent-roblox-gameplay-scripter",
+      "type": "escalation",
+      "data_format": "A new brief carrying the owner's exact words as context, plus the diagnosis the lead already performed.",
+      "trigger": "When a member's work is not complete, or when the owner reports a defect the harness did not catch."
+    }
+  ],
+  "assembly_points": [
+    {
+      "name": "Pull request review and merge",
+      "owner": "lead",
+      "location": "github.com/santaklouse/master-o-games",
+      "rule": "Nothing lands on main without the lead re-running the checks and squash-merging. The member opens the PR; the lead is the only one who merges.",
+      "final_authority": "lead"
+    },
+    {
+      "name": "Build publication",
+      "owner": "lead",
+      "location": "/home/team/shared/site/public/beacon-protocol.rbxl",
+      "rule": "The lead rebuilds from main, copies the artefact into the site's public directory, runs the publish script, and verifies the served bytes match the build by checksum.",
+      "final_authority": "lead"
+    },
+    {
+      "name": "Business plan",
+      "owner": "owner",
+      "location": "Plan tab",
+      "rule": "The lead proposes a revision; the owner ratifies it. An unratified revision is the team's working hypothesis, not endorsed direction.",
+      "final_authority": "owner"
+    }
+  ],
+  "approval_cycles": [
+    {
+      "name": "Plan ratification",
+      "participants": ["lead", "owner"],
+      "flow": "lead writes revision → owner reviews → owner ratifies or corrects",
+      "blocking": false
+    },
+    {
+      "name": "Action approval",
+      "participants": ["lead", "owner"],
+      "flow": "lead requests a tool action that needs approval → owner approves or replies in chat",
+      "blocking": true,
+      "observed_failure": "On 2026-11-30 the merge of PR #10 expired unanswered because the owner replied in chat instead of approving. The fix is written and verified but not on main."
+    }
+  ],
+  "capacity_constraints": {
+    "write_delegations_concurrent": 1,
+    "read_only_delegations_concurrent": 3,
+    "delegations_per_member_concurrent": 1,
+    "consequence": "Write work is strictly serialised. A second engineer would not make builds faster."
+  },
+  "data_conventions": {
+    "shared_workspace": "/home/team/shared",
+    "specs": "/home/team/shared/design/*.md",
+    "repository": "/home/team/shared/master-o-games",
+    "toolchain": "/home/team/.local/bin (rojo, lune, selene, stylua)",
+    "toolchain_reinstall": "bash /home/team/shared/setup-toolchain.sh",
+    "branch_convention": "feat/<slug> or fix/<slug>",
+    "commit_style": "one focused commit set per delegation; PR squashed into main by the lead"
+  }
+}
