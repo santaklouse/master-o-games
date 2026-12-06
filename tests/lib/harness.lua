@@ -879,6 +879,33 @@ end
     fires), so a server-side `:Fire(payload)` reaches the controller's
     connection: the client test observes the same objects the game ships.
 ]]
+--[[
+    The smallest thing that is Promise-shaped: `:andThen` / `:catch` / `:await`.
+
+    WHY IT IS HERE (2026-11). Real Knit returns an evaera Promise from every
+    client-side service method (ServicePromises = true is the default), and the
+    shipped controllers have to work through exactly that shape. The stub used to
+    hand back `{ InvokeAsync = fn }` instead, so the whole client tree's remote
+    calls (buy, fire, loadout, keepalive) were proven against a shape the engine
+    never provides — and every one of them threw in Studio.
+]]
+local function resolvedPromise(value)
+    local promise = {}
+    function promise:andThen(handler)
+        return resolvedPromise(handler(value))
+    end
+    function promise:catch(_handler)
+        return promise
+    end
+    function promise:await()
+        return value
+    end
+    function promise:expect()
+        return value
+    end
+    return promise
+end
+
 local function newClientKnit(serverServices, localPlayer, calls)
     local Knit = { _controllers = {}, _services = {}, _started = false, _initError = nil }
 
@@ -929,14 +956,20 @@ local function newClientKnit(serverServices, localPlayer, calls)
                         end,
                     }
                 elseif type(value) == "function" then
-                    -- A Client remote method: InvokeAsync(player, ...) on the
-                    -- server is what InvokeAsync(...) does from the client.
-                    object[key] = {
-                        InvokeAsync = function(_, ...)
-                            table.insert(calls, name .. ":" .. key)
-                            return value(definition.Client, localPlayer, ...)
-                        end,
-                    }
+                    -- A Client remote method, in the shape Knit ACTUALLY gives the
+                    -- client: a plain FUNCTION returning a Promise
+                    -- (docs/services.md:165 `Service:GetPoints():andThen(...)`,
+                    -- test/client/KnitClientTest.client.lua:15). Knit's client
+                    -- idiom is `Service.Method(args)`; a `:` call would pass the
+                    -- object itself, so both are accepted.
+                    object[key] = function(...)
+                        local args = { ... }
+                        if args[1] == object then
+                            table.remove(args, 1)
+                        end
+                        table.insert(calls, name .. ":" .. key)
+                        return resolvedPromise(value(definition.Client, localPlayer, table.unpack(args)))
+                    end
                 end
             end
         end
@@ -1033,6 +1066,10 @@ function H.bootClient(options)
     local controllers = addChild(client, newInstance("Folder", "Controllers"))
     moduleNode(controllers, "Match", "src/client/Controllers/MatchController.lua")
     moduleNode(controllers, "Combat", "src/client/Controllers/CombatController.lua")
+    -- Client/Net/Remote.lua: the one client→server call shape every controller
+    -- requires. Mirrors default.project.json (src/client -> StarterPlayerScripts.Client).
+    local net = addChild(client, newInstance("Folder", "Net"))
+    moduleNode(net, "Remote", "src/client/Net/Remote.lua")
     local ui = addChild(client, newInstance("Folder", "UI"))
     local eventBus = moduleNode(ui, "EventBus", "src/client/UI/EventBus.lua")
 

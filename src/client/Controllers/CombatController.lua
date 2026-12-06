@@ -74,6 +74,11 @@ local Knit = require(ReplicatedStorage:WaitForChild("Packages"):WaitForChild("Kn
 local Shared = require(ReplicatedStorage:WaitForChild("Shared"))
 
 local EventBus = require(script.Parent.Parent.UI.EventBus)
+-- The ONE client→server call shape (Client/Net/Remote.lua). Every remote below
+-- goes through it: a Knit Client method is a FUNCTION returning a Promise, and
+-- the `Service.Method:InvokeAsync(...)` shape this file used to use does not
+-- exist — it threw inside a pcall and every request silently failed.
+local Remote = require(script.Parent.Parent.Net.Remote)
 
 local CombatController = Knit.CreateController({
 	Name = "Combat",
@@ -234,10 +239,8 @@ end
 -- Server state read-back -----------------------------------------------------
 
 function CombatController:_refresh()
-	local ok, snapshot = pcall(function()
-		return self._services.Match.FetchMatchState:InvokeAsync()
-	end)
-	if ok and type(snapshot) == "table" and snapshot.phase ~= nil then
+	local snapshot = Remote.call(self._services.Match.FetchMatchState)
+	if type(snapshot) == "table" and snapshot.phase ~= nil then
 		self.phase = snapshot.phase
 		if self.phase ~= Shared.Enums.Phase.Lobby then
 			-- A live phase means the rematch vote was answered (or a new match is
@@ -249,10 +252,8 @@ function CombatController:_refresh()
 end
 
 function CombatController:_refreshLoadout()
-	local ok, loadout = pcall(function()
-		return self._services.Economy.FetchLoadout:InvokeAsync()
-	end)
-	if not ok or type(loadout) ~= "table" then
+	local loadout = Remote.call(self._services.Economy.FetchLoadout)
+	if type(loadout) ~= "table" then
 		return
 	end
 	self.loadout = loadout
@@ -396,10 +397,8 @@ function CombatController:TryBuyKey(keyCode)
 	-- The purchase itself. Same client idiom as FetchLoadout, same remote the
 	-- A5 buy menu will call, and the server's ledger is the only thing that
 	-- moves credits or grants the weapon.
-	local ok, result = pcall(function()
-		return self._services.Economy.RequestPurchase:InvokeAsync({ type = "WEAPON", id = weaponId })
-	end)
-	if not ok or type(result) ~= "table" then
+	local result = Remote.call(self._services.Economy.RequestPurchase, { type = "WEAPON", id = weaponId })
+	if type(result) ~= "table" then
 		self:_say(("the server did not answer the purchase of %s - nothing bought"):format(weapon.name))
 		return nil
 	end
@@ -485,10 +484,8 @@ function CombatController:TryBeaconInteract()
 	if self.phase ~= Shared.Enums.Phase.Action then
 		return nil
 	end
-	local ok, result = pcall(function()
-		return self._services.Match.RequestBeaconInteract:InvokeAsync("INTERACT")
-	end)
-	if not ok or type(result) ~= "table" then
+	local result = Remote.call(self._services.Match.RequestBeaconInteract, "INTERACT")
+	if type(result) ~= "table" then
 		self:_sayBeacon("no answer from the server - nothing sent")
 		return nil
 	end
@@ -528,10 +525,8 @@ function CombatController:TryRematchVote()
 	if not self._atMatchEnd then
 		return nil
 	end
-	local ok, result = pcall(function()
-		return self._services.Match.RequestRematchVote:InvokeAsync()
-	end)
-	if not ok or result == nil then
+	local result = Remote.call(self._services.Match.RequestRematchVote)
+	if result == nil then
 		self:_sayMatch("the server did not answer the rematch vote")
 		return nil
 	end
@@ -569,17 +564,15 @@ function CombatController:TryFire()
 		)
 		return nil
 	end
-	local ok, result = pcall(function()
-		return self._services.Combat.FireRequest:InvokeAsync({
-			weaponId = weaponId,
-			-- Server clock domain: CombatService compares this against
-			-- Workspace:GetServerTimeNow(), never os.clock().
-			fireTime = Workspace:GetServerTimeNow(),
-			origin = { x = aim.origin.X, y = aim.origin.Y, z = aim.origin.Z },
-			dir = { x = aim.dir.X, y = aim.dir.Y, z = aim.dir.Z },
-		})
-	end)
-	if not ok or type(result) ~= "table" then
+	local result = Remote.call(self._services.Combat.FireRequest, {
+		weaponId = weaponId,
+		-- Server clock domain: CombatService compares this against
+		-- Workspace:GetServerTimeNow(), never os.clock().
+		fireTime = Workspace:GetServerTimeNow(),
+		origin = { x = aim.origin.X, y = aim.origin.Y, z = aim.origin.Z },
+		dir = { x = aim.dir.X, y = aim.dir.Y, z = aim.dir.Z },
+	})
+	if type(result) ~= "table" then
 		self:_logFire(("%s: no answer from the server - nothing resolved"):format(self:_weaponLabel(weaponId)))
 		return nil
 	end
